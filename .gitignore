@@ -8,4 +8,4 @@ obj/
 .DS_Store
 
 # Puzzle inputs
-**.txt
+inputs/
