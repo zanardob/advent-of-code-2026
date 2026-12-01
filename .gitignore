@@ -1,3 +1,11 @@
-.idea/
+# C# build output
+bin/
+obj/
 
+# IDE and OS files
+.idea/
+*.DotSettings.user
+.DS_Store
+
+# Puzzle inputs
 **.txt
