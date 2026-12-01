@@ -4,8 +4,20 @@ public static class Program
 {
     public static void Main()
     {
-        Console.WriteLine("--- Day 1: Dusty Shed ---");
-        Day1.Run();
+        RunSolution<Day1>();
+    }
+
+    private static void RunSolution<T>()
+        where T : ISolution
+    {
+        Console.WriteLine($"--- Day {T.Number}: {T.Name} ---");
+        var results = T.Run().ToList();
+        if (results.Count != 2)
+        {
+            throw new InvalidOperationException($"Invalid solution for day {T.Number}!");
+        }
+        Console.WriteLine($" First solution: {results[0]}");
+        Console.WriteLine($"Second solution: {results[1]}");
         Console.WriteLine();
     }
 }

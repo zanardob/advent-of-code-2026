@@ -1,9 +1,12 @@
 namespace AdventOfCode2026;
 
-// -- Day 1: Dusty Shed ---
-public static class Day1
+public class Day1 : ISolution
 {
-    public static void Run()
+    public static int Number => 1;
+
+    public static string Name => "Dusty Shed";
+
+    public static IEnumerable<int> Run()
     {
         var lines = Utils.ReadInput("day1.txt");
         var ids = lines.Select(int.Parse);
@@ -24,14 +27,10 @@ public static class Day1
             .Select(pair => pair.Key)
             .ToList();
         var part1Result = mostFrequent.Aggregate(1, (acc, curr) => acc * curr);
-        Console.WriteLine(part1Result);
+        yield return part1Result;
 
-        var leastFrequent = idFrequencies
-            .OrderBy(pair => pair.Value)
-            .Take(3)
-            .Select(pair => pair.Key)
-            .ToList();
+        var leastFrequent = idFrequencies.OrderBy(pair => pair.Value).Take(3).Select(pair => pair.Key).ToList();
         var part2Result = leastFrequent.Aggregate(1, (acc, curr) => acc * curr);
-        Console.WriteLine(part2Result);
+        yield return part2Result;
     }
 }

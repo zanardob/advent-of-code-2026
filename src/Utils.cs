@@ -4,7 +4,8 @@ public static class Utils
 {
     public static string[] ReadInput(string fileName)
     {
-        var fileStream = File.OpenText(Path.Combine(RepoRoot(), "src", "inputs", fileName));
+        var filePath = Path.Combine(RepoRoot(), "src", "inputs", fileName);
+        var fileStream = File.OpenText(filePath);
         return [.. fileStream.ReadToEnd().Split("\n").SkipLast(1)];
     }
 
