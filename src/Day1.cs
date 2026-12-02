@@ -12,7 +12,6 @@ public class Day1 : ISolution
         var ids = lines.Select(int.Parse);
 
         var idFrequencies = new Dictionary<int, int>();
-
         foreach (var id in ids)
         {
             if (!idFrequencies.TryAdd(id, 1))
@@ -21,6 +20,7 @@ public class Day1 : ISolution
             }
         }
 
+        // Part 1
         var mostFrequent = idFrequencies
             .OrderByDescending(pair => pair.Value)
             .Take(3)
@@ -29,6 +29,7 @@ public class Day1 : ISolution
         var part1Result = mostFrequent.Aggregate(1, (acc, curr) => acc * curr);
         yield return part1Result;
 
+        // Part 2
         var leastFrequent = idFrequencies.OrderBy(pair => pair.Value).Take(3).Select(pair => pair.Key).ToList();
         var part2Result = leastFrequent.Aggregate(1, (acc, curr) => acc * curr);
         yield return part2Result;
