@@ -15,7 +15,7 @@ public static class Program
         var results = T.Run().ToList();
         if (results.Count != 2)
         {
-            throw new InvalidOperationException($"Invalid solution for day {T.Number}!");
+            throw new InvalidOperationException($"Invalid solution for day {T.Number}, expected two results!");
         }
         Console.WriteLine($" First solution: {results[0]}");
         Console.WriteLine($"Second solution: {results[1]}");
