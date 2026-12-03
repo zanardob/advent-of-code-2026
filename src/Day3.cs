@@ -9,7 +9,19 @@ public class Day3 : ISolution
     public static IEnumerable<int> Run()
     {
         var lines = Utils.ReadInput("day3.txt");
+        var treeMatrix = GetTreeMatrix(lines);
 
+        // Part 1
+        var alignedSquareCount = CountSquares(treeMatrix, true);
+        yield return alignedSquareCount;
+
+        // Part 2
+        var squareCount = CountSquares(treeMatrix, false);
+        yield return squareCount;
+    }
+
+    private static bool[][] GetTreeMatrix(string[] lines)
+    {
         var treeMatrix = new bool[lines.Length][];
         for (var i = 0; i < lines.Length; i++)
         {
@@ -20,13 +32,7 @@ public class Day3 : ISolution
             }
         }
 
-        // Part 1
-        var alignedSquareCount = CountSquares(treeMatrix, true);
-        yield return alignedSquareCount;
-
-        // Part 2
-        var squareCount = CountSquares(treeMatrix, false);
-        yield return squareCount;
+        return treeMatrix;
     }
 
     private static int CountSquares(bool[][] matrix, bool alignedOnly)
