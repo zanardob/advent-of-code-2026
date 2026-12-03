@@ -21,54 +21,15 @@ public class Day3 : ISolution
         }
 
         // Part 1
-        var alignedSquareCount = CountAlignedSquares(treeMatrix);
+        var alignedSquareCount = CountSquares(treeMatrix, true);
         yield return alignedSquareCount;
 
         // Part 2
-        var squareCount = CountSquares(treeMatrix);
+        var squareCount = CountSquares(treeMatrix, false);
         yield return squareCount;
     }
 
-    private static int CountAlignedSquares(bool[][] matrix)
-    {
-        var squares = 0;
-
-        for (var i = 0; i < matrix.Length; i++)
-        {
-            for (var j = 0; j < matrix[i].Length; j++)
-            {
-                var topLeft = matrix[i][j];
-
-                var diagonals = new List<(int, int)>();
-
-                var a = i + 1;
-                var b = j + 1;
-                while (IsValidPoint(matrix, a, b))
-                {
-                    diagonals.Add((a, b));
-                    a++;
-                    b++;
-                }
-
-                foreach (var (x, y) in diagonals)
-                {
-                    var topRight = matrix[i][y];
-                    var bottomLeft = matrix[x][j];
-                    var bottomRight = matrix[x][y];
-
-                    var isSquare = topLeft && topRight && bottomLeft && bottomRight;
-                    if (isSquare)
-                    {
-                        squares++;
-                    }
-                }
-            }
-        }
-
-        return squares;
-    }
-
-    private static int CountSquares(bool[][] matrix)
+    private static int CountSquares(bool[][] matrix, bool alignedOnly)
     {
         var squares = 0;
 
@@ -76,8 +37,13 @@ public class Day3 : ISolution
         var paths = new List<(int, int)>();
         for (var x = 1; x < matrix.Length; x++)
         {
-            for (var y = 0; y < matrix.Length; y++)
+            for (var y = 0; y < matrix.Length - x; y++)
             {
+                if (alignedOnly && y != 0)
+                {
+                    continue;
+                }
+
                 paths.Add((x, y));
             }
         }
