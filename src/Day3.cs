@@ -43,42 +43,44 @@ public class Day3 : ISolution
         {
             for (var j = 0; j < matrix[i].Length; j++)
             {
-                var vertex1 = matrix[i][j];
-                if (!vertex1)
+                squares += CountSquaresFrom(matrix, i, j, alignedOnly);
+            }
+        }
+
+        return squares;
+    }
+
+    private static int CountSquaresFrom(bool[][] matrix, int row, int col, bool alignedOnly)
+    {
+        var squares = 0;
+
+        var vertex1 = matrix[row][col];
+        if (!vertex1)
+        {
+            return squares;
+        }
+
+        // x and y represent a path to "walk" counterclockwise on the matrix.
+        // Each vertex is reached by walking this path from the previous vertex, after rotating 90 degrees.
+        // If y=0, we walk in a single direction, meaning the square is grid-aligned.
+        for (var x = 1; x < matrix.Length - row && x < matrix.Length - col; x++)
+        {
+            for (var y = 0; y <= row && y < matrix.Length - col - x; y++)
+            {
+                if (alignedOnly && y != 0)
+                {
+                    break;
+                }
+
+                var vertex2 = matrix[row + x][col + y];
+                var vertex3 = matrix[row + x - y][col + x + y];
+                var vertex4 = matrix[row - y][col + x];
+                if (!vertex2 || !vertex3 || !vertex4)
                 {
                     continue;
                 }
 
-                for (var x = 1; x < matrix.Length - i && x < matrix.Length - j; x++)
-                {
-                    for (var y = 0; y <= i && y < matrix.Length - j - x; y++)
-                    {
-                        if (alignedOnly && y != 0)
-                        {
-                            break;
-                        }
-
-                        var vertex2 = matrix[i + x][j + y];
-                        if (!vertex2)
-                        {
-                            continue;
-                        }
-
-                        var vertex3 = matrix[i + x - y][j + x + y];
-                        if (!vertex3)
-                        {
-                            continue;
-                        }
-
-                        var vertex4 = matrix[i - y][j + x];
-                        if (!vertex4)
-                        {
-                            continue;
-                        }
-
-                        squares++;
-                    }
-                }
+                squares++;
             }
         }
 
