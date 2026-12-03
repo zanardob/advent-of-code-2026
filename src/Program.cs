@@ -6,6 +6,7 @@ public static class Program
     {
         RunSolution<Day1>();
         RunSolution<Day2>();
+        RunSolution<Day3>();
     }
 
     private static void RunSolution<T>()
