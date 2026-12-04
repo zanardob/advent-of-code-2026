@@ -11,37 +11,37 @@ public class Day4 : ISolution
         var lines = Utils.ReadInput("day4.txt");
 
         // Part 1
-        var requiredInstructions = lines.Select(GetShortestInstructionSequence).Sum();
+        var requiredInstructions = lines.Select(GetShortestSequenceLength).Sum();
         yield return requiredInstructions;
 
         // Part 2
-        requiredInstructions = GetShortestInstructionSequence(string.Join("", lines));
+        requiredInstructions = GetShortestSequenceLength(string.Join("", lines));
         yield return requiredInstructions;
     }
 
-    private static int GetShortestInstructionSequence(string barcode)
+    private static int GetShortestSequenceLength(string barcode)
     {
-        for (var i = 1; i <= barcode.Length; i++)
+        for (var length = 1; length <= barcode.Length; length++)
         {
             var success = true;
-            var sequence = barcode[..i].ToCharArray();
+            var sequence = barcode[..length].ToCharArray();
 
             // Check if each chunk can be represented by the current sequence
-            foreach (var chunk in ChunkStr(barcode, i))
+            foreach (var chunk in ChunkStr(barcode, length))
             {
-                for (var j = 0; j < chunk.Length; j++)
+                for (var i = 0; i < chunk.Length; i++)
                 {
-                    var colour = chunk[j];
+                    var colour = chunk[i];
                     if (colour == '?')
                     {
                         continue;
                     }
 
-                    if (sequence[j] == '?')
+                    if (sequence[i] == '?')
                     {
-                        sequence[j] = colour;
+                        sequence[i] = colour;
                     }
-                    else if (sequence[j] != colour)
+                    else if (sequence[i] != colour)
                     {
                         success = false;
                         break;
@@ -51,7 +51,7 @@ public class Day4 : ISolution
 
             if (success)
             {
-                return i;
+                return length;
             }
         }
 
