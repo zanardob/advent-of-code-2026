@@ -6,8 +6,6 @@ public class Day4 : ISolution
 
     public static string Name => "Perilous Pier";
 
-    private const string Colours = "roygbv";
-
     public static IEnumerable<int> Run()
     {
         var lines = Utils.ReadInput("day4.txt");
@@ -17,53 +15,54 @@ public class Day4 : ISolution
         yield return requiredInstructions;
 
         // Part 2
-        yield return 0;
+        requiredInstructions = GetShortestInstructionSequence(string.Join("", lines));
+        yield return requiredInstructions;
     }
 
     private static int GetShortestInstructionSequence(string barcode)
     {
         for (var i = 1; i <= barcode.Length; i++)
         {
-            var permutations = GenerateColourPermutations(i);
-            foreach (var permutation in permutations)
+            var success = true;
+            var sequence = barcode[..i].ToCharArray();
+
+            // Check if each chunk can be represented by the current sequence
+            foreach (var chunk in ChunkStr(barcode, i))
             {
-                if (IsSequenceMatch(barcode, permutation))
+                for (var j = 0; j < chunk.Length; j++)
                 {
-                    return permutation.Length;
+                    var colour = chunk[j];
+                    if (colour == '?')
+                    {
+                        continue;
+                    }
+
+                    if (sequence[j] == '?')
+                    {
+                        sequence[j] = colour;
+                    }
+                    else if (sequence[j] != colour)
+                    {
+                        success = false;
+                        break;
+                    }
                 }
+            }
+
+            if (success)
+            {
+                return i;
             }
         }
 
         return int.MaxValue;
     }
 
-    private static List<string> GenerateColourPermutations(int length)
+    private static IEnumerable<string> ChunkStr(string str, int chunkSize)
     {
-        if (length < 1)
+        for (var i = 0; i < str.Length; i += chunkSize)
         {
-            throw new ArgumentException($"{nameof(length)} cannot be less than 1!");
+            yield return str.Substring(i, Math.Min(chunkSize, str.Length - i));
         }
-
-        if (length == 1)
-        {
-            return Colours.ToCharArray().Select(c => c.ToString()).ToList();
-        }
-
-        var permutations = new List<string>();
-        foreach (var colour in Colours)
-        {
-            foreach (var permutation in GenerateColourPermutations(length - 1))
-            {
-                permutations.Add(colour + permutation);
-            }
-        }
-
-        return permutations;
-    }
-
-    private static bool IsSequenceMatch(string barcode, string instructionSequence)
-    {
-        var longSequence = string.Join("", Enumerable.Repeat(instructionSequence, barcode.Length));
-        return !barcode.Where((colour, i) => colour != '?' && colour != longSequence[i]).Any();
     }
 }
