@@ -8,6 +8,7 @@ public static class Program
         RunSolution<Day2>();
         RunSolution<Day3>();
         RunSolution<Day4>();
+        RunSolution<Day5>();
     }
 
     private static void RunSolution<T>()
