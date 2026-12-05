@@ -15,7 +15,7 @@ public class Day5 : ISolution
         yield return GetReachableNumbers(availableOperations).Sum();
 
         // Part 2
-        yield return 0;
+        yield return GetAllReachableNumbers(availableOperations).Sum();
     }
 
     private static HashSet<int> GetReachableNumbers(
@@ -33,6 +33,36 @@ public class Day5 : ISolution
         }
 
         return reachableNumbers;
+    }
+
+    private static HashSet<int> GetAllReachableNumbers(IEnumerable<Func<int, int>> operations)
+    {
+        var reachableNumbers = new HashSet<int>();
+        foreach (var startingOperation in operations)
+        {
+            TryOperations(operations, reachableNumbers, 0, startingOperation);
+        }
+
+        return reachableNumbers;
+    }
+
+    private static void TryOperations(
+        IEnumerable<Func<int, int>> operations,
+        HashSet<int> reachableNumbers,
+        int currentValue,
+        Func<int, int> currentOperation
+    )
+    {
+        var newValue = currentOperation(currentValue);
+        if (newValue > 9999 || !reachableNumbers.Add(newValue))
+        {
+            return;
+        }
+
+        foreach (var operation in operations)
+        {
+            TryOperations(operations, reachableNumbers, newValue, operation);
+        }
     }
 
     private static IEnumerable<IEnumerable<T>> PermutationsUpTo<T>(IEnumerable<T> source, int maxLength) =>
