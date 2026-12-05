@@ -12,35 +12,18 @@ public class Day5 : ISolution
         var availableOperations = ParseDisplay(display);
 
         // Part 1
-        yield return GetReachableNumbers(availableOperations).Sum();
+        yield return GetReachableNumbers(availableOperations, 3).Sum();
 
         // Part 2
-        yield return GetAllReachableNumbers(availableOperations).Sum();
+        yield return GetReachableNumbers(availableOperations).Sum();
     }
 
-    private static HashSet<int> GetReachableNumbers(
-        IEnumerable<Func<int, int>> operations,
-        int startingNumber = 0,
-        int buttonPresses = 3
-    )
-    {
-        var reachableNumbers = new HashSet<int>();
-        var subsets = PermutationsUpTo(operations, buttonPresses);
-        foreach (var set in subsets)
-        {
-            var result = set.Aggregate(startingNumber, (current, operation) => operation(current));
-            reachableNumbers.Add(result);
-        }
-
-        return reachableNumbers;
-    }
-
-    private static HashSet<int> GetAllReachableNumbers(IEnumerable<Func<int, int>> operations)
+    private static HashSet<int> GetReachableNumbers(IEnumerable<Func<int, int>> operations, int? maxOperations = null)
     {
         var reachableNumbers = new HashSet<int>();
         foreach (var startingOperation in operations)
         {
-            TryOperations(operations, reachableNumbers, 0, startingOperation);
+            TryOperations(operations, reachableNumbers, 0, startingOperation, 0, maxOperations);
         }
 
         return reachableNumbers;
@@ -50,28 +33,41 @@ public class Day5 : ISolution
         IEnumerable<Func<int, int>> operations,
         HashSet<int> reachableNumbers,
         int currentValue,
-        Func<int, int> currentOperation
+        Func<int, int> currentOperation,
+        int currentOperationCount,
+        int? maxOperationCount = null
     )
     {
         var newValue = currentOperation(currentValue);
-        if (newValue > 9999 || !reachableNumbers.Add(newValue))
+        if (maxOperationCount != null)
         {
-            return;
+            if (currentOperationCount >= maxOperationCount)
+            {
+                return;
+            }
         }
+        else
+        {
+            if (newValue > 9999 || !reachableNumbers.Add(newValue))
+            {
+                return;
+            }
+        }
+
+        reachableNumbers.Add(newValue);
 
         foreach (var operation in operations)
         {
-            TryOperations(operations, reachableNumbers, newValue, operation);
+            TryOperations(
+                operations,
+                reachableNumbers,
+                newValue,
+                operation,
+                currentOperationCount + 1,
+                maxOperationCount
+            );
         }
     }
-
-    private static IEnumerable<IEnumerable<T>> PermutationsUpTo<T>(IEnumerable<T> source, int maxLength) =>
-        Enumerable.Range(0, maxLength + 1).SelectMany(length => FixedLengthPermutations(source, length));
-
-    private static IEnumerable<IEnumerable<T>> FixedLengthPermutations<T>(IEnumerable<T> source, int length) =>
-        length == 0
-            ? [Enumerable.Empty<T>()]
-            : FixedLengthPermutations(source, length - 1).SelectMany(_ => source, (t1, t2) => t1.Concat([t2]));
 
     private static IEnumerable<Func<int, int>> ParseDisplay(string availableButtons)
     {
