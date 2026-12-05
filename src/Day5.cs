@@ -25,7 +25,7 @@ public class Day5 : ISolution
     )
     {
         var reachableNumbers = new HashSet<int>();
-        var subsets = GetPermutationsWithRept(operations, buttonPresses);
+        var subsets = PermutationsUpTo(operations, buttonPresses);
         foreach (var set in subsets)
         {
             var result = set.Aggregate(startingNumber, (current, operation) => operation(current));
@@ -35,12 +35,13 @@ public class Day5 : ISolution
         return reachableNumbers;
     }
 
-    private static IEnumerable<IEnumerable<T>> GetPermutationsWithRept<T>(IEnumerable<T> source, int length)
-    {
-        return length == 0
+    private static IEnumerable<IEnumerable<T>> PermutationsUpTo<T>(IEnumerable<T> source, int maxLength) =>
+        Enumerable.Range(0, maxLength + 1).SelectMany(length => FixedLengthPermutations(source, length));
+
+    private static IEnumerable<IEnumerable<T>> FixedLengthPermutations<T>(IEnumerable<T> source, int length) =>
+        length == 0
             ? [Enumerable.Empty<T>()]
-            : GetPermutationsWithRept(source, length - 1).SelectMany(_ => source, (t1, t2) => t1.Concat([t2]));
-    }
+            : FixedLengthPermutations(source, length - 1).SelectMany(_ => source, (t1, t2) => t1.Concat([t2]));
 
     private static IEnumerable<Func<int, int>> ParseDisplay(string availableButtons)
     {
