@@ -6,7 +6,7 @@ public class Day1 : ISolution
 
     public static string Name => "Dusty Shed";
 
-    public static IEnumerable<int> Run()
+    public static IEnumerable<object> Run()
     {
         var lines = Utils.ReadInput("day1.txt");
         var ids = lines.Select(int.Parse);

@@ -6,7 +6,7 @@ public class Day4 : ISolution
 
     public static string Name => "Perilous Pier";
 
-    public static IEnumerable<int> Run()
+    public static IEnumerable<object> Run()
     {
         var lines = Utils.ReadInput("day4.txt");
 

@@ -6,7 +6,7 @@ public class Day3 : ISolution
 
     public static string Name => "Foggy Forest";
 
-    public static IEnumerable<int> Run()
+    public static IEnumerable<object> Run()
     {
         var lines = Utils.ReadInput("day3.txt");
         var treeMatrix = GetTreeMatrix(lines);

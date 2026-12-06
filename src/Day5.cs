@@ -6,7 +6,7 @@ public class Day5 : ISolution
 
     public static string Name => "Rhythmic Factory";
 
-    public static IEnumerable<int> Run()
+    public static IEnumerable<object> Run()
     {
         var display = Utils.ReadInput("day5.txt").First();
         var buttons = ParseDisplay(display);

@@ -6,7 +6,7 @@ public class Day2 : ISolution
 
     public static string Name => "Fulminating Farmland";
 
-    public static IEnumerable<int> Run()
+    public static IEnumerable<object> Run()
     {
         var program = Utils.ReadInput("day2.txt")[0].ToCharArray();
 

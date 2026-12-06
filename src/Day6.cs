@@ -6,7 +6,7 @@ public class Day6 : ISolution
 
     public static string Name => "Obscured Airfield";
 
-    public static IEnumerable<int> Run()
+    public static IEnumerable<object> Run()
     {
         var lines = Utils.ReadInput("day6.txt");
         var lightMap = ParseManual(lines);
@@ -20,6 +20,7 @@ public class Day6 : ISolution
         // Part 1
         yield return GetMiddleConnection(lightMap);
 
+        // Part 2
         foreach (var light in lightMap.Keys.Where(id => id > 3))
         {
             var points = PointsSameDistanceFromKnown(lightMap, lightCoordinates, light);
@@ -30,10 +31,7 @@ public class Day6 : ISolution
         }
 
         var narrowedCandidates = PointsSameDistanceFromKnown(lightMap, lightCoordinates, 2026);
-        Console.WriteLine(narrowedCandidates.Single());
-
-        // Part 2
-        yield return 0;
+        yield return narrowedCandidates.Single();
     }
 
     private static Dictionary<int, HashSet<int>> ParseManual(IEnumerable<string> manual)

@@ -4,5 +4,5 @@ public interface ISolution
 {
     static abstract int Number { get; }
     static abstract string Name { get; }
-    static abstract IEnumerable<int> Run();
+    static abstract IEnumerable<object> Run();
 }
