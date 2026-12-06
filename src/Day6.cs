@@ -58,9 +58,8 @@ public class Day6 : ISolution
 
         do
         {
-            var forwardNeighbours = connections.Where(id => id != sideA && id != sideB).ToList();
-            sideA = forwardNeighbours.First();
-            sideB = forwardNeighbours.Last();
+            var forwardNeighbours = connections.Except([sideA, sideB]).ToList();
+            (sideA, sideB) = (forwardNeighbours[0], forwardNeighbours[1]);
 
             current = lightMap[sideA].Intersect(lightMap[sideB]).Single(id => id != current);
             connections = lightMap[current];
@@ -73,28 +72,28 @@ public class Day6 : ISolution
 
     private static (int X, int Y) GetLightPosition(Dictionary<int, HashSet<int>> lightMap, int targetId)
     {
-        var knownCoordinates = new Dictionary<int, (int X, int Y)>
+        var knownPositions = new Dictionary<int, (int X, int Y)>
         {
             { 1, (47, 30) },
             { 2, (29, 59) },
             { 3, (56, 35) },
         };
 
-        var targetCandidates = GetCandidatePositions(lightMap, knownCoordinates, targetId);
+        var targetCandidates = GetCandidatePositions(lightMap, knownPositions, targetId);
 
-        foreach (var light in lightMap.Keys.Where(id => !knownCoordinates.ContainsKey(id)))
+        foreach (var light in lightMap.Keys.Where(id => !knownPositions.ContainsKey(id)))
         {
-            var points = GetCandidatePositions(lightMap, knownCoordinates, light);
-            if (points.Count != 1)
+            var candidates = GetCandidatePositions(lightMap, knownPositions, light);
+            if (candidates.Count != 1)
             {
                 continue;
             }
 
-            var knownPoint = points.Single();
-            knownCoordinates.Add(light, knownPoint);
+            var position = candidates.Single();
+            knownPositions.Add(light, position);
 
             var distanceToTarget = ManhattanDistance(lightMap, light, targetId);
-            targetCandidates.RemoveWhere(point => ManhattanDistance(knownPoint, point) != distanceToTarget);
+            targetCandidates.RemoveWhere(pos => ManhattanDistance(position, pos) != distanceToTarget);
 
             if (targetCandidates.Count == 1)
             {
@@ -103,54 +102,6 @@ public class Day6 : ISolution
         }
 
         return targetCandidates.Single();
-    }
-
-    private static int ManhattanDistance(Dictionary<int, HashSet<int>> lightMap, int lightA, int lightB)
-    {
-        var distance = 1;
-
-        var visited = new HashSet<int> { lightA };
-        var currentLights = lightMap[lightA];
-        while (true)
-        {
-            var nextLights = new HashSet<int>();
-
-            foreach (var light in currentLights)
-            {
-                if (light == lightB)
-                {
-                    return distance;
-                }
-
-                visited.Add(light);
-
-                foreach (var connection in lightMap[light])
-                {
-                    if (!visited.Contains(connection))
-                    {
-                        nextLights.Add(connection);
-                    }
-                }
-            }
-
-            currentLights = nextLights;
-            distance++;
-        }
-    }
-
-    private static int ManhattanDistance((int X, int Y) pointA, (int X, int Y) pointB) =>
-        Math.Abs(pointA.X - pointB.X) + Math.Abs(pointA.Y - pointB.Y);
-
-    private static HashSet<(int X, int Y)> GetPositionsAtDistance((int X, int Y) center, int distance)
-    {
-        var positions = new HashSet<(int X, int Y)>();
-        for (var dx = -distance; dx <= distance; dx++)
-        {
-            var dy = distance - Math.Abs(dx);
-            positions.Add((center.X + dx, center.Y + dy));
-            positions.Add((center.X + dx, center.Y - dy));
-        }
-        return positions;
     }
 
     private static HashSet<(int X, int Y)> GetCandidatePositions(
@@ -170,4 +121,50 @@ public class Day6 : ISolution
 
         return candidates;
     }
+
+    private static HashSet<(int X, int Y)> GetPositionsAtDistance((int X, int Y) center, int distance)
+    {
+        var positions = new HashSet<(int X, int Y)>();
+        for (var dx = -distance; dx <= distance; dx++)
+        {
+            var dy = distance - Math.Abs(dx);
+            positions.Add((center.X + dx, center.Y + dy));
+            positions.Add((center.X + dx, center.Y - dy));
+        }
+        return positions;
+    }
+
+    private static int ManhattanDistance(Dictionary<int, HashSet<int>> lightMap, int lightA, int lightB)
+    {
+        var distance = 1;
+
+        var visited = new HashSet<int> { lightA };
+        var currentLights = lightMap[lightA];
+        while (true)
+        {
+            var nextLights = new HashSet<int>();
+
+            foreach (var light in currentLights)
+            {
+                if (light == lightB)
+                {
+                    return distance;
+                }
+
+                foreach (var connection in lightMap[light])
+                {
+                    if (visited.Add(connection))
+                    {
+                        nextLights.Add(connection);
+                    }
+                }
+            }
+
+            currentLights = nextLights;
+            distance++;
+        }
+    }
+
+    private static int ManhattanDistance((int X, int Y) pointA, (int X, int Y) pointB) =>
+        Math.Abs(pointA.X - pointB.X) + Math.Abs(pointA.Y - pointB.Y);
 }
