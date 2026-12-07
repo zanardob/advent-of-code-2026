@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace AdventOfCode2026;
 
 public class Day7 : ISolution
@@ -18,7 +20,8 @@ public class Day7 : ISolution
         PopulateObjects(lines);
 
         // Part 1
-        yield return 0;
+        PopulateCoordinates("SHOVEL");
+        yield return _locationCoordinates["SHOVEL"];
 
         // Part 2
         yield return 0;
@@ -41,7 +44,7 @@ public class Day7 : ISolution
         if (instruction.Contains(" at "))
         {
             var coordinates = ParseCoordinates(parts[3]);
-            _locationInstructions[location] = (nameof(KnownCoordinate), [location, coordinates]);
+            _locationInstructions[location] = (nameof(KnownCoordinates), [location, coordinates]);
         }
         else if (instruction.Contains(" from "))
         {
@@ -57,7 +60,31 @@ public class Day7 : ISolution
         }
     }
 
-    private static void KnownCoordinate(string location, (int X, int Y) coordinates)
+    private static void PopulateCoordinates(string location)
+    {
+        if (_locationCoordinates.ContainsKey(location))
+        {
+            return;
+        }
+
+        _requisites.Push(location);
+        ExhaustRequisites();
+    }
+
+    private static void ExhaustRequisites()
+    {
+        do
+        {
+            var location = _requisites.Pop();
+            var (methodName, args) = _locationInstructions[location];
+            var here = typeof(Day7);
+            var method = here.GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic)
+                ?? throw new InvalidOperationException($"Method {methodName} not found!");
+            method.Invoke(null, args);
+        } while (_requisites.Count > 0);
+    }
+
+    private static void KnownCoordinates(string location, (int X, int Y) coordinates)
     {
         _locationCoordinates[location] = coordinates;
     }
@@ -71,6 +98,7 @@ public class Day7 : ISolution
             return;
         }
 
+        _requisites.Push(location);
         _requisites.Push(from);
     }
 
@@ -86,6 +114,8 @@ public class Day7 : ISolution
             );
             return;
         }
+
+        _requisites.Push(location);
 
         if (!_locationCoordinates.ContainsKey(edgeA))
         {
