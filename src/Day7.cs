@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace AdventOfCode2026;
 
 public class Day7 : ISolution
@@ -15,37 +13,41 @@ public class Day7 : ISolution
         var coordinates = new Dictionary<string, (int X, int Y)>();
 
         // Part 1
-        PopulateCoordinates(instructions, coordinates, "SHOVEL");
-        yield return coordinates["SHOVEL"];
+        yield return GetCoordinates(instructions, coordinates, "SHOVEL");
 
         // Part 2
-        PopulateCoordinates(instructions, coordinates, "X");
-        yield return coordinates["X"];
+        yield return GetCoordinates(instructions, coordinates, "X");
     }
 
-    private static Dictionary<string, List<(string Method, object[] Args)>> ParseInstructions(IEnumerable<string> lines)
+    private static Dictionary<string, List<Instruction>> ParseInstructions(IEnumerable<string> lines)
     {
-        var instructions = new Dictionary<string, List<(string Method, object[] Args)>>();
+        var instructions = new Dictionary<string, List<Instruction>>();
 
         foreach (var line in lines)
         {
             foreach (var (location, instruction) in GetInstructions(line).ToList())
             {
-                AddInstruction(instructions, location, instruction);
+                AddInstruction(location, instruction);
             }
         }
 
         foreach (var (location, instruction) in GetDerivedInstructions(instructions).ToList())
         {
-            AddInstruction(instructions, location, instruction);
+            AddInstruction(location, instruction);
         }
 
         return instructions;
+
+        void AddInstruction(string location, Instruction instruction)
+        {
+            if (!instructions.TryAdd(location, [instruction]))
+            {
+                instructions[location].Add(instruction);
+            }
+        }
     }
 
-    private static IEnumerable<(string Location, (string Method, object[] Args) Instruction)> GetInstructions(
-        string line
-    )
+    private static IEnumerable<(string Location, Instruction Instruction)> GetInstructions(string line)
     {
         var parts = line.Split(' ');
         var location = parts[0];
@@ -53,174 +55,163 @@ public class Day7 : ISolution
         if (line.Contains(" at "))
         {
             var coordinates = ParseCoordinates(parts[3]);
-            yield return (location, (nameof(KnownCoordinates), [coordinates]));
+
+            yield return (location, new KnownCoordinates(coordinates));
         }
         else if (line.Contains(" from "))
         {
             var from = parts[4];
-            var translation = ParseCoordinates(parts[2]);
-            var reverseTranslation = (-1 * translation.X, -1 * translation.Y);
+            var offset = ParseCoordinates(parts[2]);
+            var reverseOffset = (-offset.X, -offset.Y);
 
-            yield return (location, (nameof(Translation), [from, translation]));
-            yield return (from, (nameof(Translation), [location, reverseTranslation]));
+            yield return (location, new Translation(from, offset));
+            yield return (from, new Translation(location, reverseOffset));
         }
         else if (line.Contains(" between "))
         {
             var pointA = parts[3];
             var pointB = parts[5];
 
-            yield return (location, (nameof(Between), [pointA, pointB]));
-            yield return (pointA, (nameof(ReverseBetween), [pointB, location]));
-            yield return (pointB, (nameof(ReverseBetween), [pointA, location]));
+            yield return (location, new Between(pointA, pointB));
+            yield return (pointA, new ReverseBetween(pointB, location));
+            yield return (pointB, new ReverseBetween(pointA, location));
         }
     }
-
-    private static IEnumerable<(string Location, (string Method, object[] Args) Instruction)> GetDerivedInstructions(
-        Dictionary<string, List<(string Method, object[] Args)>> instructions
-    )
-    {
-        foreach (var (location, rules) in instructions)
-        {
-            // If two instructions for this point share a translation or midpoint, their other points have the same coordinates.
-            var equalLocationPairs = FindEqualLocationPairs(rules, nameof(Translation), 1, 0)
-                .Concat(FindEqualLocationPairs(rules, nameof(ReverseBetween), 0, 1))
-                .Concat(FindEqualLocationPairs(rules, nameof(ReverseBetween), 1, 0));
-
-            foreach (var (locationA, locationB) in equalLocationPairs)
-            {
-                yield return (locationA, (nameof(Alias), [locationB]));
-                yield return (locationB, (nameof(Alias), [locationA]));
-            }
-
-            var betweenInstructions = rules
-                .Where(instruction => instruction.Method == nameof(Between))
-                .Select(instruction => instruction.Args);
-
-            foreach (var instruction in betweenInstructions)
-            {
-                var pointA = (string)instruction[0];
-                var pointB = (string)instruction[1];
-
-                var translationsFromA = instructions[pointA].Where(i => i.Method == nameof(Translation));
-                var translationsFromB = instructions[pointB].Where(i => i.Method == nameof(Translation));
-
-                // If both endpoints have the same offset from two other points, the four points form a parallelogram.
-                // The midpoints of those two segments share that offset.
-                var matchingPairs = translationsFromA.Join(
-                    translationsFromB,
-                    a => a.Args[1],
-                    b => b.Args[1],
-                    (a, b) => (FromA: (string)a.Args[0], FromB: (string)b.Args[0], Offset: a.Args[1])
-                );
-
-                foreach (var pair in matchingPairs)
-                {
-                    var midpoints = instructions[pair.FromA]
-                        .Where(i => i.Method == nameof(ReverseBetween))
-                        .Where(i => (string)i.Args[0] == pair.FromB)
-                        .Select(i => (string)i.Args[1]);
-
-                    foreach (var midpoint in midpoints)
-                    {
-                        yield return (location, (nameof(Translation), [midpoint, pair.Offset]));
-                    }
-                }
-            }
-        }
-    }
-
-    private static void PopulateCoordinates(
-        Dictionary<string, List<(string Method, object[] Args)>> instructions,
-        Dictionary<string, (int X, int Y)> coordinates,
-        string location
-    )
-    {
-        while (!coordinates.ContainsKey(location))
-        {
-            foreach (var (loc, locationInstructions) in instructions)
-            {
-                if (coordinates.ContainsKey(loc))
-                {
-                    continue;
-                }
-
-                foreach (var instruction in locationInstructions)
-                {
-                    var (methodName, args) = instruction;
-                    var method = typeof(Day7).GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic)
-                        ?? throw new InvalidOperationException($"Method {methodName} not found!");
-                    var coordinate = ((int X, int Y)?)method.Invoke(null, [coordinates, .. args]);
-
-                    if (coordinate is not { } position)
-                    {
-                        continue;
-                    }
-
-                    coordinates[loc] = position;
-                    break;
-                }
-            }
-        }
-    }
-
-    private static IEnumerable<(string LocationA, string LocationB)> FindEqualLocationPairs(
-        IEnumerable<(string Method, object[] Args)> instructions,
-        string methodName,
-        int groupIndex,
-        int targetIndex
-    )
-    {
-        return instructions
-            .Where(instruction => instruction.Method == methodName)
-            .Select(instruction => instruction.Args)
-            .GroupBy(args => args[groupIndex])
-            .Where(group => group.Count() > 1)
-            .Select(group => ((string)group.First()[targetIndex], (string)group.ElementAt(1)[targetIndex]));
-    }
-
-    private static void AddInstruction(
-        Dictionary<string, List<(string Method, object[] Args)>> instructions,
-        string location,
-        (string Method, object[] Args) instruction
-    )
-    {
-        if (!instructions.TryAdd(location, [instruction]))
-        {
-            instructions[location].Add(instruction);
-        }
-    }
-
-    private static (int X, int Y)? KnownCoordinates(
-        Dictionary<string, (int X, int Y)> known,
-        (int X, int Y) coordinates
-    ) => coordinates;
-
-    private static (int X, int Y)? Translation(
-        Dictionary<string, (int X, int Y)> known,
-        string from,
-        (int X, int Y) translation
-    ) => known.TryGetValue(from, out var c) ? (c.X + translation.X, c.Y + translation.Y) : null;
-
-    private static (int X, int Y)? Alias(Dictionary<string, (int X, int Y)> known, string from) =>
-        known.TryGetValue(from, out var c) ? c : null;
-
-    private static (int X, int Y)? Between(Dictionary<string, (int X, int Y)> known, string pointA, string pointB) =>
-        known.TryGetValue(pointA, out var a) && known.TryGetValue(pointB, out var b)
-            ? ((a.X + b.X) / 2, (a.Y + b.Y) / 2)
-            : null;
-
-    private static (int X, int Y)? ReverseBetween(
-        Dictionary<string, (int X, int Y)> known,
-        string otherEnd,
-        string midpoint
-    ) =>
-        known.TryGetValue(otherEnd, out var other) && known.TryGetValue(midpoint, out var mid)
-            ? (2 * mid.X - other.X, 2 * mid.Y - other.Y)
-            : null;
 
     private static (int X, int Y) ParseCoordinates(string coordinates)
     {
         var parts = coordinates.Split(',').Select(int.Parse).ToList();
         return (parts[0], parts[1]);
     }
+
+    private static IEnumerable<(string Location, Instruction Instruction)> GetDerivedInstructions(
+        Dictionary<string, List<Instruction>> instructions
+    )
+    {
+        foreach (var (location, locationInstructions) in instructions)
+        {
+            // If two instructions for this point share a translation or midpoint, their other points have the same coordinates.
+            var equalLocationPairs = FindEqualLocationPairs(
+                    locationInstructions.OfType<Translation>(),
+                    i => i.Offset,
+                    i => i.From
+                )
+                .Concat(
+                    FindEqualLocationPairs(
+                        locationInstructions.OfType<ReverseBetween>(),
+                        i => i.OtherEnd,
+                        i => i.Midpoint
+                    )
+                )
+                .Concat(
+                    FindEqualLocationPairs(
+                        locationInstructions.OfType<ReverseBetween>(),
+                        i => i.Midpoint,
+                        i => i.OtherEnd
+                    )
+                );
+
+            foreach (var (locationA, locationB) in equalLocationPairs)
+            {
+                yield return (locationA, new Alias(locationB));
+                yield return (locationB, new Alias(locationA));
+            }
+
+            foreach (var (pointA, pointB) in locationInstructions.OfType<Between>())
+            {
+                var translationsFromA = instructions[pointA].OfType<Translation>();
+                var translationsFromB = instructions[pointB].OfType<Translation>();
+
+                // If both endpoints have the same offset from two other points, the four points form a parallelogram.
+                // The midpoints of those two segments share that offset.
+                var matchingPairs = translationsFromA.Join(
+                    translationsFromB,
+                    a => a.Offset,
+                    b => b.Offset,
+                    (a, b) => (FromA: a.From, FromB: b.From, a.Offset)
+                );
+
+                foreach (var (fromA, fromB, offset) in matchingPairs)
+                {
+                    var midpoints = instructions[fromA]
+                        .OfType<ReverseBetween>()
+                        .Where(i => i.OtherEnd == fromB)
+                        .Select(i => i.Midpoint);
+
+                    foreach (var midpoint in midpoints)
+                    {
+                        yield return (location, new Translation(midpoint, offset));
+                    }
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<(string LocationA, string LocationB)> FindEqualLocationPairs<TInstruction, TKey>(
+        IEnumerable<TInstruction> instructions,
+        Func<TInstruction, TKey> groupKey,
+        Func<TInstruction, string> targetLocation
+    ) =>
+        instructions
+            .GroupBy(groupKey)
+            .Where(group => group.Count() > 1)
+            .Select(group => (targetLocation(group.First()), targetLocation(group.ElementAt(1))));
+
+    private static (int X, int Y) GetCoordinates(
+        Dictionary<string, List<Instruction>> instructions,
+        Dictionary<string, (int X, int Y)> coordinates,
+        string target
+    )
+    {
+        while (!coordinates.ContainsKey(target))
+        {
+            foreach (var (location, locationInstructions) in instructions)
+            {
+                if (coordinates.ContainsKey(location))
+                {
+                    continue;
+                }
+
+                foreach (var instruction in locationInstructions)
+                {
+                    if (Evaluate(instruction, coordinates) is { } position)
+                    {
+                        coordinates[location] = position;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return coordinates[target];
+    }
+
+    private static (int X, int Y)? Evaluate(Instruction instruction, Dictionary<string, (int X, int Y)> known) =>
+        instruction switch
+        {
+            KnownCoordinates(var coordinates) => coordinates,
+            Alias(var from) => known.TryGetValue(from, out var c) ? c : null,
+            Translation(var from, var offset) => known.TryGetValue(from, out var c)
+                ? (c.X + offset.X, c.Y + offset.Y)
+                : null,
+            Between(var pointA, var pointB) => known.TryGetValue(pointA, out var a)
+            && known.TryGetValue(pointB, out var b)
+                ? ((a.X + b.X) / 2, (a.Y + b.Y) / 2)
+                : null,
+            ReverseBetween(var otherEnd, var midpoint) => known.TryGetValue(otherEnd, out var other)
+            && known.TryGetValue(midpoint, out var mid)
+                ? (2 * mid.X - other.X, 2 * mid.Y - other.Y)
+                : null,
+            _ => null,
+        };
+
+    // csharpier-ignore-start
+    private abstract record Instruction;
+
+    private sealed record KnownCoordinates((int X, int Y) Coordinates) : Instruction;
+    private sealed record Alias(string From) : Instruction;
+    private sealed record Translation(string From, (int X, int Y) Offset) : Instruction;
+    private sealed record Between(string PointA, string PointB) : Instruction;
+    private sealed record ReverseBetween(string OtherEnd, string Midpoint) : Instruction;
+    // csharpier-ignore-end
 }
