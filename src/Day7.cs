@@ -52,75 +52,22 @@ public class Day7 : ISolution
             }
         }
 
-        // Process instructions that can be derived from the others
+        DeriveInstructions();
+    }
+
+    private static void DeriveInstructions()
+    {
         var derivedInstructions = new List<(string Location, (string Method, object[] Args) Instruction)>();
 
         foreach (var locationInstructions in _locationInstructions)
         {
-            var sameOffsetTranslationGroups = locationInstructions
-                .Value.Where(instruction => instruction.Method == nameof(Translation))
-                .Select(instruction => instruction.Args)
-                .GroupBy(args => args[2])
-                .Where(group => group.Count() > 1);
+            var equalLocationPairs = FindEqualLocationPairs(locationInstructions.Value, nameof(Translation), 2, 1)
+                .Concat(FindEqualLocationPairs(locationInstructions.Value, nameof(ReverseBetween), 1, 2))
+                .Concat(FindEqualLocationPairs(locationInstructions.Value, nameof(ReverseBetween), 2, 1));
 
-            foreach (
-                var sameCoordinateLocations in sameOffsetTranslationGroups.Select(group =>
-                    group.Select(args => args[1]).ToList()
-                )
-            )
+            foreach (var (locationA, locationB) in equalLocationPairs)
             {
-                var locationA = sameCoordinateLocations[0].ToString()!;
-                var locationB = sameCoordinateLocations[1].ToString()!;
-
-                (string, object[]) instructionA = (nameof(Translation), [locationA, locationB, (0, 0)]);
-                (string, object[]) instructionB = (nameof(Translation), [locationB, locationA, (0, 0)]);
-
-                derivedInstructions.Add((locationA, instructionA));
-                derivedInstructions.Add((locationB, instructionB));
-            }
-
-            var sameOffsetBetweenGroups1 = locationInstructions
-                .Value.Where(instruction => instruction.Method == nameof(ReverseBetween))
-                .Select(instruction => instruction.Args)
-                .GroupBy(args => args[1])
-                .Where(group => group.Count() > 1);
-
-            foreach (
-                var sameCoordinateLocations in sameOffsetBetweenGroups1.Select(group =>
-                    group.Select(args => args[2]).ToList()
-                )
-            )
-            {
-                var locationA = sameCoordinateLocations[0].ToString()!;
-                var locationB = sameCoordinateLocations[1].ToString()!;
-
-                (string, object[]) instructionA = (nameof(Translation), [locationA, locationB, (0, 0)]);
-                (string, object[]) instructionB = (nameof(Translation), [locationB, locationA, (0, 0)]);
-
-                derivedInstructions.Add((locationA, instructionA));
-                derivedInstructions.Add((locationB, instructionB));
-            }
-
-            var sameOffsetBetweenGroups2 = locationInstructions
-                .Value.Where(instruction => instruction.Method == nameof(ReverseBetween))
-                .Select(instruction => instruction.Args)
-                .GroupBy(args => args[2])
-                .Where(group => group.Count() > 1);
-
-            foreach (
-                var sameCoordinateLocations in sameOffsetBetweenGroups2.Select(group =>
-                    group.Select(args => args[1]).ToList()
-                )
-            )
-            {
-                var locationA = (string)sameCoordinateLocations[0];
-                var locationB = (string)sameCoordinateLocations[1];
-
-                (string, object[]) instructionA = (nameof(Translation), [locationA, locationB, (0, 0)]);
-                (string, object[]) instructionB = (nameof(Translation), [locationB, locationA, (0, 0)]);
-
-                derivedInstructions.Add((locationA, instructionA));
-                derivedInstructions.Add((locationB, instructionB));
+                AddAliasInstruction(derivedInstructions, locationA, locationB);
             }
 
             var sameOffsetQuadBetweenGroups = locationInstructions
@@ -158,10 +105,7 @@ public class Day7 : ISolution
 
         foreach (var (location, instruction) in derivedInstructions)
         {
-            if (!_locationInstructions.TryAdd(location, [instruction]))
-            {
-                _locationInstructions[location].Add(instruction);
-            }
+            AddInstruction(location, instruction);
         }
     }
 
@@ -195,10 +139,7 @@ public class Day7 : ISolution
 
         if (parsedInstruction != null)
         {
-            if (!_locationInstructions.TryAdd(location, [parsedInstruction.Value]))
-            {
-                _locationInstructions[location].Add(parsedInstruction.Value);
-            }
+            AddInstruction(location, parsedInstruction.Value);
         }
 
         return rightReferences;
@@ -226,10 +167,7 @@ public class Day7 : ISolution
 
         if (parsedInstruction != null)
         {
-            if (!_locationInstructions.TryAdd(location, [parsedInstruction.Value]))
-            {
-                _locationInstructions[location].Add(parsedInstruction.Value);
-            }
+            AddInstruction(location, parsedInstruction.Value);
         }
     }
 
@@ -256,6 +194,42 @@ public class Day7 : ISolution
         }
     }
 
+    private static IEnumerable<(string LocationA, string LocationB)> FindEqualLocationPairs(
+        IEnumerable<(string Method, object[] Args)> instructions,
+        string methodName,
+        int groupIndex,
+        int targetIndex
+    )
+    {
+        return instructions
+            .Where(instruction => instruction.Method == methodName)
+            .Select(instruction => instruction.Args)
+            .GroupBy(args => args[groupIndex])
+            .Where(group => group.Count() > 1)
+            .Select(group => ((string)group.First()[targetIndex], (string)group.ElementAt(1)[targetIndex]));
+    }
+
+    private static void AddAliasInstruction(
+        List<(string Location, (string Method, object[] Args) Instruction)> derivedInstructions,
+        string locationA,
+        string locationB
+    )
+    {
+        (string, object[]) instructionA = (nameof(Alias), [locationA, locationB]);
+        (string, object[]) instructionB = (nameof(Alias), [locationB, locationA]);
+
+        derivedInstructions.Add((locationA, instructionA));
+        derivedInstructions.Add((locationB, instructionB));
+    }
+
+    private static void AddInstruction(string location, (string Method, object[] Args) instruction)
+    {
+        if (!_locationInstructions.TryAdd(location, [instruction]))
+        {
+            _locationInstructions[location].Add(instruction);
+        }
+    }
+
     private static void KnownCoordinates(string location, (int X, int Y) coordinates)
     {
         _locationCoordinates[location] = coordinates;
@@ -270,6 +244,16 @@ public class Day7 : ISolution
 
         var (x, y) = _locationCoordinates[from];
         _locationCoordinates[location] = (x + translation.X, y + translation.Y);
+    }
+
+    private static void Alias(string location, string from)
+    {
+        if (!_locationCoordinates.ContainsKey(from))
+        {
+            return;
+        }
+
+        _locationCoordinates[location] = _locationCoordinates[from];
     }
 
     private static void Between(string location, string edgeA, string edgeB)
