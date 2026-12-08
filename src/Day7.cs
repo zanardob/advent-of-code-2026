@@ -27,9 +27,12 @@ public class Day7 : ISolution
     {
         var instructions = new Dictionary<string, List<(string Method, object[] Args)>>();
 
-        foreach (var instruction in lines)
+        foreach (var line in lines)
         {
-            ParseInstruction(instructions, instruction);
+            foreach (var (location, instruction) in GetInstructions(line).ToList())
+            {
+                AddInstruction(instructions, location, instruction);
+            }
         }
 
         foreach (var (location, instruction) in GetDerivedInstructions(instructions).ToList())
@@ -40,34 +43,35 @@ public class Day7 : ISolution
         return instructions;
     }
 
-    private static void ParseInstruction(
-        Dictionary<string, List<(string Method, object[] Args)>> instructions,
-        string instruction
+    private static IEnumerable<(string Location, (string Method, object[] Args) Instruction)> GetInstructions(
+        string line
     )
     {
-        var parts = instruction.Split(' ');
+        var parts = line.Split(' ');
         var location = parts[0];
 
-        if (instruction.Contains(" at "))
+        if (line.Contains(" at "))
         {
             var coordinates = ParseCoordinates(parts[3]);
-            AddInstruction(instructions, location, (nameof(KnownCoordinates), [coordinates]));
+            yield return (location, (nameof(KnownCoordinates), [coordinates]));
         }
-        else if (instruction.Contains(" from "))
+        else if (line.Contains(" from "))
         {
             var from = parts[4];
             var translation = ParseCoordinates(parts[2]);
             var reverseTranslation = (-1 * translation.X, -1 * translation.Y);
-            AddInstruction(instructions, location, (nameof(Translation), [from, translation]));
-            AddInstruction(instructions, from, (nameof(Translation), [location, reverseTranslation]));
+
+            yield return (location, (nameof(Translation), [from, translation]));
+            yield return (from, (nameof(Translation), [location, reverseTranslation]));
         }
-        else if (instruction.Contains(" between "))
+        else if (line.Contains(" between "))
         {
             var pointA = parts[3];
             var pointB = parts[5];
-            AddInstruction(instructions, location, (nameof(Between), [pointA, pointB]));
-            AddInstruction(instructions, pointA, (nameof(ReverseBetween), [pointB, location]));
-            AddInstruction(instructions, pointB, (nameof(ReverseBetween), [pointA, location]));
+
+            yield return (location, (nameof(Between), [pointA, pointB]));
+            yield return (pointA, (nameof(ReverseBetween), [pointB, location]));
+            yield return (pointB, (nameof(ReverseBetween), [pointA, location]));
         }
     }
 
@@ -94,11 +98,11 @@ public class Day7 : ISolution
 
             foreach (var instruction in betweenInstructions)
             {
-                var edgeA = (string)instruction[0];
-                var edgeB = (string)instruction[1];
+                var pointA = (string)instruction[0];
+                var pointB = (string)instruction[1];
 
-                var translationsFromA = instructions[edgeA].Where(i => i.Method == nameof(Translation));
-                var translationsFromB = instructions[edgeB].Where(i => i.Method == nameof(Translation));
+                var translationsFromA = instructions[pointA].Where(i => i.Method == nameof(Translation));
+                var translationsFromB = instructions[pointB].Where(i => i.Method == nameof(Translation));
 
                 // If both endpoints have the same offset from two other points, the four points form a parallelogram.
                 // The midpoints of those two segments share that offset.
@@ -111,12 +115,12 @@ public class Day7 : ISolution
 
                 foreach (var pair in matchingPairs)
                 {
-                    var matchingReverseBetweens = instructions[pair.FromA]
+                    var midpoints = instructions[pair.FromA]
                         .Where(i => i.Method == nameof(ReverseBetween))
                         .Where(i => (string)i.Args[0] == pair.FromB)
                         .Select(i => (string)i.Args[1]);
 
-                    foreach (var midpoint in matchingReverseBetweens)
+                    foreach (var midpoint in midpoints)
                     {
                         yield return (location, (nameof(Translation), [midpoint, pair.Offset]));
                     }
@@ -200,18 +204,18 @@ public class Day7 : ISolution
     private static (int X, int Y)? Alias(Dictionary<string, (int X, int Y)> known, string from) =>
         known.TryGetValue(from, out var c) ? c : null;
 
-    private static (int X, int Y)? Between(Dictionary<string, (int X, int Y)> known, string edgeA, string edgeB) =>
-        known.TryGetValue(edgeA, out var a) && known.TryGetValue(edgeB, out var b)
+    private static (int X, int Y)? Between(Dictionary<string, (int X, int Y)> known, string pointA, string pointB) =>
+        known.TryGetValue(pointA, out var a) && known.TryGetValue(pointB, out var b)
             ? ((a.X + b.X) / 2, (a.Y + b.Y) / 2)
             : null;
 
     private static (int X, int Y)? ReverseBetween(
         Dictionary<string, (int X, int Y)> known,
-        string otherRightLocation,
-        string leftLocation
+        string otherEnd,
+        string midpoint
     ) =>
-        known.TryGetValue(otherRightLocation, out var otherRight) && known.TryGetValue(leftLocation, out var left)
-            ? (2 * left.X - otherRight.X, 2 * left.Y - otherRight.Y)
+        known.TryGetValue(otherEnd, out var other) && known.TryGetValue(midpoint, out var mid)
+            ? (2 * mid.X - other.X, 2 * mid.Y - other.Y)
             : null;
 
     private static (int X, int Y) ParseCoordinates(string coordinates)
