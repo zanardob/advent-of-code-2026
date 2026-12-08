@@ -8,206 +8,152 @@ public class Day7 : ISolution
 
     public static string Name => "Lava Flows";
 
-    private static Dictionary<string, List<(string Method, object[] Args)>> _locationInstructions = [];
-    private static Dictionary<string, (int X, int Y)> _locationCoordinates = [];
-
     public static IEnumerable<object> Run()
     {
-        _locationInstructions.Clear();
-        _locationCoordinates.Clear();
-
         var lines = Utils.ReadInput("day7.txt");
-        PopulateObjects(lines);
+        var instructions = ParseInstructions(lines);
+        var coordinates = new Dictionary<string, (int X, int Y)>();
 
         // Part 1
-        PopulateCoordinates("SHOVEL");
-        yield return _locationCoordinates["SHOVEL"];
+        PopulateCoordinates(instructions, coordinates, "SHOVEL");
+        yield return coordinates["SHOVEL"];
 
         // Part 2
-        PopulateCoordinates("X");
-        yield return _locationCoordinates["X"];
+        PopulateCoordinates(instructions, coordinates, "X");
+        yield return coordinates["X"];
     }
 
-    private static void PopulateObjects(string[] instructions)
+    private static Dictionary<string, List<(string Method, object[] Args)>> ParseInstructions(IEnumerable<string> lines)
     {
-        var rightReferences = new Dictionary<string, List<string>>();
-        foreach (var instruction in instructions)
+        var instructions = new Dictionary<string, List<(string Method, object[] Args)>>();
+
+        foreach (var instruction in lines)
         {
-            var references = ParseInstruction(instruction);
-            foreach (var reference in references)
-            {
-                if (!rightReferences.TryGetValue(reference, out var value))
-                {
-                    rightReferences.Add(reference, [instruction]);
-                }
-                else
-                {
-                    value.Add(instruction);
-                }
-            }
+            ParseInstruction(instructions, instruction);
         }
 
-        foreach (var (location, reverseInstructions) in rightReferences)
+        foreach (var (location, instruction) in GetDerivedInstructions(instructions).ToList())
         {
-            foreach (var instruction in reverseInstructions)
-            {
-                ParseReverseInstruction(instruction, location);
-            }
+            AddInstruction(instructions, location, instruction);
         }
 
-        DeriveInstructions();
+        return instructions;
     }
 
-    private static void DeriveInstructions()
-    {
-        var derivedInstructions = new List<(string Location, (string Method, object[] Args) Instruction)>();
-
-        foreach (var locationInstructions in _locationInstructions)
-        {
-            // The reverse pass mirrors each reference under the referenced location, so a shared
-            // endpoint or offset always appears as two instructions under the same key. Scanning
-            // one location at a time finds every equality.
-            var equalLocationPairs = FindEqualLocationPairs(locationInstructions.Value, nameof(Translation), 2, 1)
-                .Concat(FindEqualLocationPairs(locationInstructions.Value, nameof(ReverseBetween), 1, 2))
-                .Concat(FindEqualLocationPairs(locationInstructions.Value, nameof(ReverseBetween), 2, 1));
-
-            foreach (var (locationA, locationB) in equalLocationPairs)
-            {
-                AddAliasInstruction(derivedInstructions, locationA, locationB);
-            }
-
-            var betweenInstructions = locationInstructions
-                .Value.Where(instruction => instruction.Method == nameof(Between))
-                .Select(instruction => instruction.Args);
-
-            foreach (var instruction in betweenInstructions)
-            {
-                var edgeA = (string)instruction[1];
-                var edgeB = (string)instruction[2];
-
-                var translationsFromA = _locationInstructions[edgeA].Where(i => i.Method == nameof(Translation));
-                var translationsFromB = _locationInstructions[edgeB].Where(i => i.Method == nameof(Translation));
-
-                // The input states the two source edges with opposite offsets (+d and -d), and the
-                // reverse pass already inverted one side. Both edges now translate by the same
-                // vector, so joining on equal offsets pairs them.
-                var matchingPairs = translationsFromA.Join(
-                    translationsFromB,
-                    a => a.Args[2],
-                    b => b.Args[2],
-                    (a, b) => (FromA: (string)a.Args[1], FromB: (string)b.Args[1], Offset: a.Args[2])
-                );
-
-                foreach (var pair in matchingPairs)
-                {
-                    var matchingReverseBetweens = _locationInstructions[pair.FromA]
-                        .Where(i => i.Method == nameof(ReverseBetween))
-                        .Where(i => (string)i.Args[1] == pair.FromB)
-                        .Select(i => (string)i.Args[2]);
-
-                    foreach (var match in matchingReverseBetweens)
-                    {
-                        (string, object[]) matchInstruction = (
-                            nameof(Translation),
-                            [locationInstructions.Key, match, pair.Offset]
-                        );
-                        derivedInstructions.Add((locationInstructions.Key, matchInstruction));
-                    }
-                }
-            }
-        }
-
-        foreach (var (location, instruction) in derivedInstructions)
-        {
-            AddInstruction(location, instruction);
-        }
-    }
-
-    private static string[] ParseInstruction(string instruction)
+    private static void ParseInstruction(
+        Dictionary<string, List<(string Method, object[] Args)>> instructions,
+        string instruction
+    )
     {
         var parts = instruction.Split(' ');
         var location = parts[0];
 
-        (string, object[])? parsedInstruction = null;
-        string[] rightReferences = [];
-
         if (instruction.Contains(" at "))
         {
             var coordinates = ParseCoordinates(parts[3]);
-            parsedInstruction = (nameof(KnownCoordinates), [location, coordinates]);
+            AddInstruction(instructions, location, (nameof(KnownCoordinates), [coordinates]));
         }
         else if (instruction.Contains(" from "))
         {
-            var translation = ParseCoordinates(parts[2]);
             var from = parts[4];
-            parsedInstruction = (nameof(Translation), [location, from, translation]);
-            rightReferences = [from];
+            var translation = ParseCoordinates(parts[2]);
+            var reverseTranslation = (-1 * translation.X, -1 * translation.Y);
+            AddInstruction(instructions, location, (nameof(Translation), [from, translation]));
+            AddInstruction(instructions, from, (nameof(Translation), [location, reverseTranslation]));
         }
         else if (instruction.Contains(" between "))
         {
-            var edgeA = parts[3];
-            var edgeB = parts[5];
-            parsedInstruction = (nameof(Between), [location, edgeA, edgeB]);
-            rightReferences = [edgeA, edgeB];
-        }
-
-        if (parsedInstruction != null)
-        {
-            AddInstruction(location, parsedInstruction.Value);
-        }
-
-        return rightReferences;
-    }
-
-    private static void ParseReverseInstruction(string instruction, string location)
-    {
-        var parts = instruction.Split(' ');
-
-        (string, object[])? parsedInstruction = null;
-
-        if (instruction.Contains(" from "))
-        {
-            var (x, y) = ParseCoordinates(parts[2]);
-            var translation = (-1 * x, -1 * y);
-            var from = parts[0];
-            parsedInstruction = (nameof(Translation), [location, from, translation]);
-        }
-        else if (instruction.Contains(" between "))
-        {
-            var otherRightLocation = parts[3] == location ? parts[5] : parts[3];
-            var leftLocation = parts[0];
-            parsedInstruction = (nameof(ReverseBetween), [location, otherRightLocation, leftLocation]);
-        }
-
-        if (parsedInstruction != null)
-        {
-            AddInstruction(location, parsedInstruction.Value);
+            var pointA = parts[3];
+            var pointB = parts[5];
+            AddInstruction(instructions, location, (nameof(Between), [pointA, pointB]));
+            AddInstruction(instructions, pointA, (nameof(ReverseBetween), [pointB, location]));
+            AddInstruction(instructions, pointB, (nameof(ReverseBetween), [pointA, location]));
         }
     }
 
-    private static void PopulateCoordinates(string location)
+    private static IEnumerable<(string Location, (string Method, object[] Args) Instruction)> GetDerivedInstructions(
+        Dictionary<string, List<(string Method, object[] Args)>> instructions
+    )
     {
-        while (!_locationCoordinates.ContainsKey(location))
+        foreach (var (location, rules) in instructions)
         {
-            foreach (var (loc, instructions) in _locationInstructions)
+            // If two instructions for this point share a translation or midpoint, their other points have the same coordinates.
+            var equalLocationPairs = FindEqualLocationPairs(rules, nameof(Translation), 1, 0)
+                .Concat(FindEqualLocationPairs(rules, nameof(ReverseBetween), 0, 1))
+                .Concat(FindEqualLocationPairs(rules, nameof(ReverseBetween), 1, 0));
+
+            foreach (var (locationA, locationB) in equalLocationPairs)
             {
-                if (_locationCoordinates.ContainsKey(loc))
+                yield return (locationA, (nameof(Alias), [locationB]));
+                yield return (locationB, (nameof(Alias), [locationA]));
+            }
+
+            var betweenInstructions = rules
+                .Where(instruction => instruction.Method == nameof(Between))
+                .Select(instruction => instruction.Args);
+
+            foreach (var instruction in betweenInstructions)
+            {
+                var edgeA = (string)instruction[0];
+                var edgeB = (string)instruction[1];
+
+                var translationsFromA = instructions[edgeA].Where(i => i.Method == nameof(Translation));
+                var translationsFromB = instructions[edgeB].Where(i => i.Method == nameof(Translation));
+
+                // If both endpoints have the same offset from two other points, the four points form a parallelogram.
+                // The midpoints of those two segments share that offset.
+                var matchingPairs = translationsFromA.Join(
+                    translationsFromB,
+                    a => a.Args[1],
+                    b => b.Args[1],
+                    (a, b) => (FromA: (string)a.Args[0], FromB: (string)b.Args[0], Offset: a.Args[1])
+                );
+
+                foreach (var pair in matchingPairs)
+                {
+                    var matchingReverseBetweens = instructions[pair.FromA]
+                        .Where(i => i.Method == nameof(ReverseBetween))
+                        .Where(i => (string)i.Args[0] == pair.FromB)
+                        .Select(i => (string)i.Args[1]);
+
+                    foreach (var midpoint in matchingReverseBetweens)
+                    {
+                        yield return (location, (nameof(Translation), [midpoint, pair.Offset]));
+                    }
+                }
+            }
+        }
+    }
+
+    private static void PopulateCoordinates(
+        Dictionary<string, List<(string Method, object[] Args)>> instructions,
+        Dictionary<string, (int X, int Y)> coordinates,
+        string location
+    )
+    {
+        while (!coordinates.ContainsKey(location))
+        {
+            foreach (var (loc, locationInstructions) in instructions)
+            {
+                if (coordinates.ContainsKey(loc))
                 {
                     continue;
                 }
 
-                foreach (var instruction in instructions)
+                foreach (var instruction in locationInstructions)
                 {
                     var (methodName, args) = instruction;
-                    var here = typeof(Day7);
-                    var method = here.GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic)
+                    var method = typeof(Day7).GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic)
                         ?? throw new InvalidOperationException($"Method {methodName} not found!");
-                    method.Invoke(null, args);
+                    var coordinate = ((int X, int Y)?)method.Invoke(null, [coordinates, .. args]);
 
-                    if (_locationCoordinates.ContainsKey(loc))
+                    if (coordinate is not { } position)
                     {
-                        break;
+                        continue;
                     }
+
+                    coordinates[loc] = position;
+                    break;
                 }
             }
         }
@@ -228,83 +174,49 @@ public class Day7 : ISolution
             .Select(group => ((string)group.First()[targetIndex], (string)group.ElementAt(1)[targetIndex]));
     }
 
-    private static void AddAliasInstruction(
-        List<(string Location, (string Method, object[] Args) Instruction)> derivedInstructions,
-        string locationA,
-        string locationB
+    private static void AddInstruction(
+        Dictionary<string, List<(string Method, object[] Args)>> instructions,
+        string location,
+        (string Method, object[] Args) instruction
     )
     {
-        (string, object[]) instructionA = (nameof(Alias), [locationA, locationB]);
-        (string, object[]) instructionB = (nameof(Alias), [locationB, locationA]);
-
-        derivedInstructions.Add((locationA, instructionA));
-        derivedInstructions.Add((locationB, instructionB));
-    }
-
-    private static void AddInstruction(string location, (string Method, object[] Args) instruction)
-    {
-        if (!_locationInstructions.TryAdd(location, [instruction]))
+        if (!instructions.TryAdd(location, [instruction]))
         {
-            _locationInstructions[location].Add(instruction);
+            instructions[location].Add(instruction);
         }
     }
 
-    private static void KnownCoordinates(string location, (int X, int Y) coordinates)
+    private static (int X, int Y)? KnownCoordinates(
+        Dictionary<string, (int X, int Y)> known,
+        (int X, int Y) coordinates
+    ) => coordinates;
+
+    private static (int X, int Y)? Translation(
+        Dictionary<string, (int X, int Y)> known,
+        string from,
+        (int X, int Y) translation
+    ) => known.TryGetValue(from, out var c) ? (c.X + translation.X, c.Y + translation.Y) : null;
+
+    private static (int X, int Y)? Alias(Dictionary<string, (int X, int Y)> known, string from) =>
+        known.TryGetValue(from, out var c) ? c : null;
+
+    private static (int X, int Y)? Between(Dictionary<string, (int X, int Y)> known, string edgeA, string edgeB) =>
+        known.TryGetValue(edgeA, out var a) && known.TryGetValue(edgeB, out var b)
+            ? ((a.X + b.X) / 2, (a.Y + b.Y) / 2)
+            : null;
+
+    private static (int X, int Y)? ReverseBetween(
+        Dictionary<string, (int X, int Y)> known,
+        string otherRightLocation,
+        string leftLocation
+    ) =>
+        known.TryGetValue(otherRightLocation, out var otherRight) && known.TryGetValue(leftLocation, out var left)
+            ? (2 * left.X - otherRight.X, 2 * left.Y - otherRight.Y)
+            : null;
+
+    private static (int X, int Y) ParseCoordinates(string coordinates)
     {
-        _locationCoordinates[location] = coordinates;
-    }
-
-    private static void Translation(string location, string from, (int X, int Y) translation)
-    {
-        if (!_locationCoordinates.ContainsKey(from))
-        {
-            return;
-        }
-
-        var (x, y) = _locationCoordinates[from];
-        _locationCoordinates[location] = (x + translation.X, y + translation.Y);
-    }
-
-    private static void Alias(string location, string from)
-    {
-        if (!_locationCoordinates.ContainsKey(from))
-        {
-            return;
-        }
-
-        _locationCoordinates[location] = _locationCoordinates[from];
-    }
-
-    private static void Between(string location, string edgeA, string edgeB)
-    {
-        if (!_locationCoordinates.ContainsKey(edgeA) || !_locationCoordinates.ContainsKey(edgeB))
-        {
-            return;
-        }
-
-        var coordinatesA = _locationCoordinates[edgeA];
-        var coordinatesB = _locationCoordinates[edgeB];
-        _locationCoordinates[location] = ((coordinatesA.X + coordinatesB.X) / 2, (coordinatesA.Y + coordinatesB.Y) / 2);
-    }
-
-    private static void ReverseBetween(string rightLocation, string otherRightLocation, string leftLocation)
-    {
-        if (!_locationCoordinates.ContainsKey(otherRightLocation) || !_locationCoordinates.ContainsKey(leftLocation))
-        {
-            return;
-        }
-
-        var coordinatesOtherRight = _locationCoordinates[otherRightLocation];
-        var coordinatesLeft = _locationCoordinates[leftLocation];
-        _locationCoordinates[rightLocation] = (
-            2 * coordinatesLeft.X - coordinatesOtherRight.X,
-            2 * coordinatesLeft.Y - coordinatesOtherRight.Y
-        );
-    }
-
-    private static (int X, int Y) ParseCoordinates(string coordinate)
-    {
-        var parts = coordinate.Split(',').Select(int.Parse).ToList();
+        var parts = coordinates.Split(',').Select(int.Parse).ToList();
         return (parts[0], parts[1]);
     }
 }
