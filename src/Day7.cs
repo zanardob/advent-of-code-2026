@@ -13,6 +13,9 @@ public class Day7 : ISolution
 
     public static IEnumerable<object> Run()
     {
+        _locationInstructions.Clear();
+        _locationCoordinates.Clear();
+
         var lines = Utils.ReadInput("day7.txt");
         PopulateObjects(lines);
 
@@ -61,6 +64,9 @@ public class Day7 : ISolution
 
         foreach (var locationInstructions in _locationInstructions)
         {
+            // The reverse pass mirrors each reference under the referenced location, so a shared
+            // endpoint or offset always appears as two instructions under the same key. Scanning
+            // one location at a time finds every equality.
             var equalLocationPairs = FindEqualLocationPairs(locationInstructions.Value, nameof(Translation), 2, 1)
                 .Concat(FindEqualLocationPairs(locationInstructions.Value, nameof(ReverseBetween), 1, 2))
                 .Concat(FindEqualLocationPairs(locationInstructions.Value, nameof(ReverseBetween), 2, 1));
@@ -70,11 +76,11 @@ public class Day7 : ISolution
                 AddAliasInstruction(derivedInstructions, locationA, locationB);
             }
 
-            var sameOffsetQuadBetweenGroups = locationInstructions
+            var betweenInstructions = locationInstructions
                 .Value.Where(instruction => instruction.Method == nameof(Between))
                 .Select(instruction => instruction.Args);
 
-            foreach (var instruction in sameOffsetQuadBetweenGroups)
+            foreach (var instruction in betweenInstructions)
             {
                 var edgeA = (string)instruction[1];
                 var edgeB = (string)instruction[2];
@@ -82,20 +88,28 @@ public class Day7 : ISolution
                 var translationsFromA = _locationInstructions[edgeA].Where(i => i.Method == nameof(Translation));
                 var translationsFromB = _locationInstructions[edgeB].Where(i => i.Method == nameof(Translation));
 
-                var matchingPairs = translationsFromA.Join(translationsFromB, a => a.Args[2], b => b.Args[2]);
+                // The input states the two source edges with opposite offsets (+d and -d), and the
+                // reverse pass already inverted one side. Both edges now translate by the same
+                // vector, so joining on equal offsets pairs them.
+                var matchingPairs = translationsFromA.Join(
+                    translationsFromB,
+                    a => a.Args[2],
+                    b => b.Args[2],
+                    (a, b) => (FromA: (string)a.Args[1], FromB: (string)b.Args[1], Offset: a.Args[2])
+                );
 
                 foreach (var pair in matchingPairs)
                 {
-                    var matchingReverseBetweens = _locationInstructions[(string)pair.Item1.Args[1]]
+                    var matchingReverseBetweens = _locationInstructions[pair.FromA]
                         .Where(i => i.Method == nameof(ReverseBetween))
-                        .Where(i => (string)i.Args[1] == (string)pair.Item2.Args[1])
+                        .Where(i => (string)i.Args[1] == pair.FromB)
                         .Select(i => (string)i.Args[2]);
 
                     foreach (var match in matchingReverseBetweens)
                     {
                         (string, object[]) matchInstruction = (
                             nameof(Translation),
-                            [locationInstructions.Key, match, pair.Outer.Args[2]]
+                            [locationInstructions.Key, match, pair.Offset]
                         );
                         derivedInstructions.Add((locationInstructions.Key, matchInstruction));
                     }
@@ -189,6 +203,11 @@ public class Day7 : ISolution
                     var method = here.GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic)
                         ?? throw new InvalidOperationException($"Method {methodName} not found!");
                     method.Invoke(null, args);
+
+                    if (_locationCoordinates.ContainsKey(loc))
+                    {
+                        break;
+                    }
                 }
             }
         }
