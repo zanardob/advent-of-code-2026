@@ -12,22 +12,22 @@ public class Day8 : ISolution
     {
         var lines = Utils.ReadInput("day8.txt");
         var seed = lines[0].Split("Seed: ")[1];
-        var passwordStart = int.Parse(lines[1].Split("Password start: ")[1]);
-        var passwordLength = int.Parse(lines[2].Split("Password length: ")[1]);
+        var offset = int.Parse(lines[1].Split("Password start: ")[1]);
+        var length = int.Parse(lines[2].Split("Password length: ")[1]);
 
         // Part 1
-        yield return GetPassword(seed, passwordStart, passwordLength);
+        yield return GetPassword(seed, offset, length);
 
         // Part 2
-        yield return GetPassword(seed, passwordStart + 100_000_000_000_000, passwordLength);
+        yield return GetPassword(seed, offset + 100_000_000_000_000, length);
     }
 
-    private static string GetPassword(string seed, long start, int length)
+    private static string GetPassword(string seed, long offset, int length)
     {
         var window = BuildFirstWindow(seed);
 
         var stepRanges = new Stack<(int FirstStep, int LastStep)>();
-        var sliceOffset = start;
+        var sliceOffset = offset;
         var sliceLength = (long)length;
 
         // Step k reads k characters starting at index k - 1.
@@ -57,7 +57,7 @@ public class Day8 : ISolution
             windowOffset = seed.Length + GetOffsetAtStep(firstStep);
         }
 
-        return window.Substring((int)(start - windowOffset - 1), length);
+        return window.Substring((int)(offset - windowOffset - 1), length);
     }
 
     private static string BuildFirstWindow(string seed)
