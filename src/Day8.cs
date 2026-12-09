@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace AdventOfCode2026;
 
 public class Day8 : ISolution
@@ -17,73 +19,66 @@ public class Day8 : ISolution
         yield return GetPassword(seed, passwordStart, passwordLength);
 
         // Part 2
-        yield return NewGetPassword(seed, passwordStart + 100_000_000_000_000, passwordLength);
+        yield return GetPassword(seed, passwordStart + 100_000_000_000_000, passwordLength);
     }
 
-    private static string NewGetPassword(string seed, long start, int length)
+    private static string GetPassword(string seed, long start, int length)
     {
-        // Generate the first 100 characters manually
-        var password = GetPassword(seed, 1, 100);
+        var window = BuildFirstWindow(seed);
 
-        var stepsToRun = new List<List<long>>();
-        var startingIndex = start;
-        var stepLength = length;
+        var stepRanges = new Stack<(int FirstStep, int LastStep)>();
+        var sliceOffset = start;
+        var sliceLength = (long)length;
 
-        // For (start=1453, length=16), this gives us a lower bound of 53 steps and an upper bound of 55 steps
-        // At step 53, we'll read password at index 52
-        // At step 55, we'll read 55 characters
-        // So we can now take (start=52, length=53) and repeat the process until (start+length < 100)
-        while (startingIndex + stepLength > password.Length)
+        // Step k reads k characters starting at index k - 1.
+        // To run steps [firstStep..lastStep], we need the slice from (firstStep - 1) of length (2 * lastStep - firstStep).
+        while (sliceOffset + sliceLength > window.Length)
         {
-            // If passwordLength = k*(k+1)/2, where k is number of steps, we solve for k:
-            var stepsLowerBound = (int)Math.Floor((Math.Floor(Math.Sqrt(1 + 8 * startingIndex - seed.Length)) - 1) / 2);
-            var stepsUpperBound = (int)
-                Math.Ceiling((Math.Ceiling(Math.Sqrt(1 + 8 * (startingIndex + stepLength - seed.Length))) - 1) / 2);
-            stepsToRun.Add(
-                Enumerable
-                    .Range((int)stepsLowerBound, (int)(stepsUpperBound - stepsLowerBound + 1))
-                    .Select(i => (long)i)
-                    .ToList()
-            );
+            var firstStep = GetStepAtOffset(sliceOffset - seed.Length, Math.Floor);
+            var lastStep = GetStepAtOffset(sliceOffset + sliceLength - seed.Length, Math.Ceiling);
 
-            startingIndex = stepsLowerBound - 1;
-            stepLength = 2 * stepsUpperBound - stepsLowerBound;
+            stepRanges.Push((firstStep, lastStep));
+
+            sliceOffset = firstStep - 1;
+            sliceLength = 2L * lastStep - firstStep;
         }
 
-        stepsToRun.Sort((listA, listB) => (int)(listA[0] - listB[0]));
-
-        var passwordSource = password;
-        var passwordChunk = "";
-        long chunkStart = 0;
-        foreach (var stepCluster in stepsToRun)
+        var nextWindow = new StringBuilder();
+        long windowOffset = 0;
+        foreach (var (firstStep, lastStep) in stepRanges)
         {
-            foreach (var step in stepCluster)
+            for (var step = firstStep; step <= lastStep; step++)
             {
-                passwordChunk += new string(
-                    passwordSource.Substring((int)(step - 1 - chunkStart), (int)step).Reverse().ToArray()
-                );
+                nextWindow.Append(ReverseSubstring(window, (int)(step - 1 - windowOffset), step));
             }
 
-            passwordSource = passwordChunk;
-            passwordChunk = "";
-            chunkStart = seed.Length + (stepCluster[0] - 1) * stepCluster[0] / 2;
+            window = nextWindow.ToString();
+            nextWindow.Clear();
+            windowOffset = seed.Length + GetOffsetAtStep(firstStep);
         }
 
-        var lastChunkStart = seed.Length + (stepsToRun.Last()[0] - 1) * stepsToRun.Last()[0] / 2;
-        return passwordSource.Substring((int)(start - lastChunkStart - 1), length);
+        return window.Substring((int)(start - windowOffset - 1), length);
     }
 
-    private static string GetPassword(string seed, int start, int length)
+    private static string BuildFirstWindow(string seed)
     {
-        var password = seed;
-        var step = 1;
-
-        while (password.Length < start + length)
+        var window = seed;
+        const int minLength = 100;
+        for (var step = 1; window.Length < minLength; step++)
         {
-            password += new string(password.Substring(step - 1, step).Reverse().ToArray());
-            step++;
+            window += ReverseSubstring(window, step - 1, step);
         }
 
-        return password.Substring(start - 1, length);
+        return window;
     }
+
+    private static string ReverseSubstring(string text, int start, int length) =>
+        new(text.Substring(start, length).Reverse().ToArray());
+
+    // Characters added before this step: 1 + 2 + ... + (step - 1)
+    private static long GetOffsetAtStep(int step) => (step - 1L) * step / 2;
+
+    // Inverse of offset = step * (step + 1) / 2, solving for step
+    private static int GetStepAtOffset(long offset, Func<double, double> roundFunc) =>
+        (int)roundFunc((Math.Sqrt(1 + 8 * offset) - 1) / 2);
 }
