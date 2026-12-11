@@ -20,135 +20,85 @@ public class Day11 : ISolution
     private static long RunSoftware(string[] instructions, long input) =>
         instructions.Aggregate(input, (acc, instruction) => RunInstruction(instruction, acc));
 
-    private static long RunReverseSoftware(string[] instructions, long output)
-    {
-        var outputs = new List<(long Min, long Max)> { (output, output) };
-        foreach (var instruction in instructions.Reverse())
-        {
-            var newOutputs = outputs
-                .SelectMany(o => RunReverseInstruction(instruction, o))
-                .OrderBy(o => o.Min)
-                .ToList();
-
-            outputs = MergeOverlapping(newOutputs).ToList();
-        }
-
-        long inputCount = 0;
-        foreach (var (min, max) in outputs)
-        {
-            inputCount += max - min + 1;
-        }
-        return inputCount;
-    }
+    private static long RunReverseSoftware(string[] instructions, long output) =>
+        instructions
+            .Reverse()
+            .Aggregate(new List<(long Min, long Max)> { (output, output) }, (outputs, instruction) =>
+                MergeOverlapping(outputs.SelectMany(o => RunReverseInstruction(instruction, o)).OrderBy(o => o.Min))
+                    .ToList()
+            )
+            .Sum(range => range.Max - range.Min + 1);
 
     private static long RunInstruction(string instruction, long input)
     {
         var parts = instruction.Split(" = ")[1].Split(' ');
 
-        long output;
+        long result;
         var sign = parts[1];
 
         if (parts[0] == "acc")
         {
             var number = long.Parse(parts[2]);
-            output = sign == "+" ? input + number : input - number;
+            result = sign == "+" ? input + number : input - number;
         }
         else
         {
             var number = long.Parse(parts[0]);
-            output = sign == "+" ? number + input : number - input;
+            result = sign == "+" ? number + input : number - input;
         }
 
         var ifCondition = parts.IndexOf("if");
-        if (ifCondition >= 0)
+        if (ifCondition < 0)
         {
-            var comparison = parts[ifCondition + 2];
-            var number = long.Parse(parts[ifCondition + 3]);
-
-            if (comparison == ">")
-            {
-                output = input > number ? output : input;
-            }
-            else
-            {
-                output = input < number ? output : input;
-            }
+            return result;
         }
 
-        return output;
+        var comparison = parts[ifCondition + 2];
+        var threshold = long.Parse(parts[ifCondition + 3]);
+
+        return (comparison == ">" ? input > threshold : input < threshold) ? result : input;
     }
 
     private static IEnumerable<(long Min, long Max)> RunReverseInstruction(
         string instruction,
-        (long Min, long Max) output
+        (long Min, long Max) range
     )
     {
         var parts = instruction.Split(" = ")[1].Split(' ');
 
-        (long Min, long Max) input;
+        (long Min, long Max) result;
         var sign = parts[1];
 
         if (parts[0] == "acc")
         {
             var number = long.Parse(parts[2]);
-            input =
-                sign == "+" ? (output.Min - number, output.Max - number) : (output.Min + number, output.Max + number);
+            result = sign == "+" ? (range.Min - number, range.Max - number) : (range.Min + number, range.Max + number);
         }
         else
         {
             var number = long.Parse(parts[0]);
-            input =
+            result =
                 sign == "+"
-                    ? (output.Min - number, output.Max - number)
-                    // Max and min are intentionally flipped because of the -1 multiplication
-                    : (-1 * (output.Max - number), -1 * (output.Min - number));
+                    ? (range.Min - number, range.Max - number)
+                    // Max and min are intentionally flipped because of the subtraction
+                    : (number - range.Max, number - range.Min);
         }
 
         var ifCondition = parts.IndexOf("if");
-        if (ifCondition >= 0)
+        if (ifCondition < 0)
         {
-            var comparison = parts[ifCondition + 2];
-            var number = long.Parse(parts[ifCondition + 3]);
-
-            if (comparison == "<")
-            {
-                var splitInput = (Min: Math.Max(output.Min, number), Max: output.Max);
-                if (splitInput.Min <= splitInput.Max)
-                {
-                    yield return splitInput;
-                }
-
-                if (input.Min < number)
-                {
-                    splitInput = (Min: input.Min, Max: Math.Min(input.Max, number - 1));
-                    if (splitInput.Min <= splitInput.Max)
-                    {
-                        yield return splitInput;
-                    }
-                }
-            }
-            else if (comparison == ">")
-            {
-                var splitInput = (Min: output.Min, Max: Math.Min(output.Max, number));
-                if (splitInput.Min <= splitInput.Max)
-                {
-                    yield return splitInput;
-                }
-
-                if (input.Max > number)
-                {
-                    splitInput = (Min: Math.Max(input.Min, number + 1), Max: input.Max);
-                    if (splitInput.Min <= splitInput.Max)
-                    {
-                        yield return splitInput;
-                    }
-                }
-            }
+            return [result];
         }
-        else
-        {
-            yield return input;
-        }
+
+        var comparison = parts[ifCondition + 2];
+        var threshold = long.Parse(parts[ifCondition + 3]);
+
+        (long Min, long Max)[] candidates =
+            comparison == "<"
+                ? [(Math.Max(range.Min, threshold), range.Max), (result.Min, Math.Min(result.Max, threshold - 1))]
+                : [(range.Min, Math.Min(range.Max, threshold)), (Math.Max(result.Min, threshold + 1), result.Max)];
+
+        return candidates.Where(r => r.Min <= r.Max);
     }
 
     private static bool Overlaps((long Min, long Max) rangeA, (long Min, long Max) rangeB) =>
